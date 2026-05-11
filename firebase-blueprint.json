@@ -1,0 +1,135 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "User account information including role and PII.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "fullName": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string", "enum": ["Admin", "Doctor", "Nurse", "Pharmacist", "Support"] },
+        "status": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fullName", "email", "role"]
+    },
+    "Patient": {
+      "title": "Patient Record",
+      "description": "Comprehensive patient demographic and clinical data.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "dob": { "type": "string" },
+        "gender": { "type": "string" },
+        "status": { "type": "string", "enum": ["Stable", "Emergency", "Critical"] },
+        "stage": { "type": "string" },
+        "location": { "type": "string" },
+        "doc": { "type": "string" },
+        "poly": { "type": "string" },
+        "treatments": { "type": "array" }
+      }
+    },
+    "Queue": {
+      "title": "Service Queue",
+      "description": "Patient waiting list for various units.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "patientId": { "type": "string" },
+        "patientName": { "type": "string" },
+        "poly": { "type": "string" },
+        "status": { "type": "string" },
+        "updatedAt": { "type": "number" }
+      }
+    },
+    "Shift": {
+      "title": "Staff Shift",
+      "description": "Duty schedule for medical personnel.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "role": { "type": "string" },
+        "unit": { "type": "string" },
+        "status": { "type": "string" }
+      }
+    },
+    "Poly": {
+      "title": "Polyclinic",
+      "description": "Specialized clinic departments.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "room": { "type": "string" },
+        "head": { "type": "string" }
+      }
+    },
+    "SystemService": {
+      "title": "System Services Data",
+      "description": "Operational metrics for hospital services.",
+      "type": "object",
+      "properties": {
+        "laundry": { "type": "number" },
+        "nutrition": { "type": "number" },
+        "parking": { "type": "number" }
+      }
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles and roles."
+    },
+    "/patients/{patientId}": {
+      "schema": "Patient",
+      "description": "Patient demographic data."
+    },
+    "/queues/{queueId}": {
+      "schema": "Queue",
+      "description": "Active hospital queues."
+    },
+    "/shifts/{shiftId}": {
+      "schema": "Shift",
+      "description": "Staff duty rosters."
+    },
+    "/polys/{polyId}": {
+      "schema": "Poly",
+      "description": "Clinic departments."
+    },
+    "/inventory/{itemId}": {
+      "schema": { "type": "object" },
+      "description": "Pharmacy stocks."
+    },
+    "/doctors/{doctorId}": {
+      "schema": { "type": "object" },
+      "description": "Doctor directory."
+    },
+    "/wards/{wardId}": {
+      "schema": { "type": "object" },
+      "description": "Inpatient wards."
+    },
+    "/system/{docId}": {
+      "schema": "SystemService",
+      "description": "System-wide operational data."
+    },
+    "/billings/{billingId}": {
+      "schema": { "type": "object" },
+      "description": "Financial billing records."
+    },
+    "/assets/{assetId}": {
+      "schema": { "type": "object" },
+      "description": "Hospital assets and equipment."
+    },
+    "/icuBeds/{bedId}": {
+      "schema": { "type": "object" },
+      "description": "ICU bed status updates."
+    },
+    "/inpatient/{recordId}": {
+      "schema": { "type": "object" },
+      "description": "Inpatient admission records."
+    }
+  }
+}

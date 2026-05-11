@@ -1,0 +1,15 @@
+{
+  "name": "HOSPITAL MUBARAQ - Smart System",
+  "description": "Enterprise AI-native hospital ecosystem with Ai Mubaraq self-healing capabilities, Telemedicine, and real-time command center.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone",
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "A-Native Diagnostics",
+    "Self-Healing Architecture",
+    "HL7 FHIR Interoperability",
+    "Smart Command Center"
+  ]
+}

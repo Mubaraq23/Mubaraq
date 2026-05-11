@@ -1,0 +1,181 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- 1. Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function getRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.email == 'abdurrahman.muh23@gmail.com' ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && getRole() == 'Admin')
+      );
+    }
+
+    function isMedicalStaff() {
+      return isSignedIn() && (
+        request.auth.token.email == 'abdurrahman.muh23@gmail.com' ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && getRole() in ['Admin', 'Doctor', 'Nurse'])
+      );
+    }
+
+    function isFinance() {
+      return isSignedIn() && (
+        request.auth.token.email == 'abdurrahman.muh23@gmail.com' ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && getRole() in ['Admin', 'Finance'])
+      );
+    }
+
+    // --- 2. Validation Blueprints ---
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['fullName', 'email', 'role']) &&
+             data.fullName is string && data.fullName.size() <= 100 &&
+             data.email is string && data.email.size() <= 100 &&
+             data.role in ['Admin', 'Doctor', 'Nurse', 'Pharmacist', 'Support', 'Finance', 'Staff'];
+    }
+
+    function isValidPatient(data) {
+      return data.keys().hasAll(['name', 'status']) &&
+             data.keys().size() <= 15 &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 200 &&
+             data.status in ['Stable', 'Emergency', 'Critical'];
+    }
+
+    function isValidQueue(data) {
+      return data.keys().hasAll(['patientId', 'patientName', 'poly', 'status']) &&
+             data.patientId is string && isValidId(data.patientId) &&
+             data.patientName is string && data.patientName.size() <= 200 &&
+             data.status in ['Waiting', 'In Progress', 'Completed'];
+    }
+
+    function isValidBilling(data) {
+      return data.keys().hasAll(['patientId', 'patientName', 'amount', 'status']) &&
+             data.patientId is string && isValidId(data.patientId) &&
+             data.patientName is string &&
+             data.amount is int && data.amount >= 0 &&
+             data.status in ['Paid', 'Unpaid'];
+    }
+
+    function isValidShift(data) {
+      return data.name is string && data.role is string && data.unit is string && data.status is string;
+    }
+
+    // --- 3. Match Blocks ---
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow list: if isSignedIn();
+      allow create, update: if isSignedIn() && (
+        (request.auth.uid == userId && isValidUser(incoming())) ||
+        isAdmin()
+      );
+      allow delete: if isAdmin();
+    }
+
+    match /patients/{patientId} {
+      allow list, get: if isSignedIn() && isMedicalStaff();
+      allow create: if isSignedIn() && isMedicalStaff() && isValidPatient(incoming());
+      allow update: if isSignedIn() && isMedicalStaff() && isValidPatient(incoming()) && (
+        incoming().diff(existing()).affectedKeys().hasAny(['location', 'status', 'stage', 'treatments', 'vitals'])
+      );
+      allow delete: if isAdmin();
+    }
+
+    match /queues/{queueId} {
+      allow list, get: if isSignedIn();
+      allow create: if isSignedIn() && isMedicalStaff() && isValidQueue(incoming()) && 
+                    exists(/databases/$(database)/documents/patients/$(incoming().patientId));
+      allow update: if isSignedIn() && isMedicalStaff() && (
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt', 'poly'])
+      );
+      allow delete: if isAdmin();
+    }
+
+    match /billings/{billingId} {
+      allow list, get: if isSignedIn() && isFinance();
+      allow create: if isSignedIn() && isMedicalStaff() && isValidBilling(incoming()) &&
+                    exists(/databases/$(database)/documents/patients/$(incoming().patientId));
+      allow update: if isSignedIn() && isFinance() && (
+        (existing().status == 'Unpaid' && incoming().status == 'Paid' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'method', 'updatedAt'])) ||
+        isAdmin()
+      );
+    }
+
+    match /inventory/{itemId} {
+      allow list, get: if isSignedIn();
+      allow create, update: if isSignedIn() && isMedicalStaff() && (
+        incoming().diff(existing()).affectedKeys().hasAny(['stock', 'status', 'price', 'unit'])
+      );
+      allow delete: if isAdmin();
+    }
+
+    match /shifts/{shiftId} {
+      allow list, get: if isSignedIn();
+      allow create: if isSignedIn() && isMedicalStaff() && isValidShift(incoming());
+      allow update: if isSignedIn() && (
+        (incoming().name == existing().name && incoming().diff(existing()).affectedKeys().hasOnly(['status'])) ||
+        isAdmin()
+      );
+      allow delete: if isAdmin();
+    }
+
+    match /system/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /inpatient/{recordId} {
+      allow list, get: if isSignedIn() && isMedicalStaff();
+      allow create: if isSignedIn() && isMedicalStaff() && 
+                    exists(/databases/$(database)/documents/patients/$(incoming().patientId));
+      allow update: if isSignedIn() && isMedicalStaff();
+      allow delete: if isAdmin();
+    }
+
+    // Default for static data/directory collections
+    match /polys/{polyId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+    match /doctors/{doctorId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+    match /wards/{wardId} {
+      allow read: if isSignedIn();
+      allow write: if isMedicalStaff();
+    }
+    match /assets/{assetId} {
+      allow read: if isSignedIn();
+      allow write: if isMedicalStaff();
+    }
+    match /icuBeds/{bedId} {
+      allow read: if isSignedIn();
+      allow write: if isMedicalStaff();
+    }
+  }
+}
